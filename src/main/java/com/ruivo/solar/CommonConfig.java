@@ -4,8 +4,8 @@ import com.google.gson.*;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import java.util.*;
 
-// A default value leaves a data pack's setting intact. Overrides are applied
-// to the server's raw profile once, before codec validation and network sync.
+// Config values are authoritative and applied to the server's raw profile
+// before codec validation and network sync.
 public final class CommonConfig {
     private static final String PREFIX = SolarArmor.ID + ".configuration.";
     private static final ModConfigSpec.Builder B = new ModConfigSpec.Builder();
@@ -53,7 +53,7 @@ public final class CommonConfig {
         setting("rabbit/periodic_drop/reduction_per_level", 10, 0, 33);
         setting("turtle/periodic_drop/base_seconds", 900, 1, 1000000);
         setting("turtle/periodic_drop/reduction_per_level", 10, 0, 33);
-        setting("trader_llama/periodic_drop/base_seconds", 120, 1, 1000000);
+        setting("trader_llama/periodic_drop/base_seconds", 600, 1, 1000000);
         setting("trader_llama/periodic_drop/reduction_per_level", 10, 0, 33);
         setting("fox/periodic_drop/base_seconds", 600, 1, 1000000);
         setting("fox/periodic_drop/reduction_per_level", 10, 0, 33);
@@ -140,7 +140,7 @@ public final class CommonConfig {
 
     private static void applyRules(JsonObject target, String effect, String id) {
         for (Rule r : RULES.getOrDefault(id, List.of())) {
-            if (r.effect.equals(effect) && !r.value.get().equals(r.value.getDefault())) {
+            if (r.effect.equals(effect)) {
                 int value = r.value.get();
                 switch (r.field) {
                     case "growth_percent" -> target.addProperty("growth_multiplier", 1 + value / 100d);

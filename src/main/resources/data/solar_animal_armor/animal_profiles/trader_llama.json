@@ -3,7 +3,7 @@
   "effects": [
     {
       "type": "solar_animal_armor:periodic_drop",
-      "base_seconds": 120,
+      "base_seconds": 600,
       "reduction_per_level": 10,
       "items": [
         "minecraft:emerald"
