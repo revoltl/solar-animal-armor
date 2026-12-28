@@ -36,6 +36,12 @@ public final class CollectorEntity extends BlockEntity {
     private UUID identity = UUID.randomUUID(), owner;
     private final List<BlockCapabilityCache<IEnergyStorage,Direction>> faces = new ArrayList<>(6);
     int animals, lastIn, lastOut;
+    private long lastScan = Long.MIN_VALUE;
+    private boolean noLocalSurplus;
+
+    // Report an actual scan with unused collection capacity, never infer a cause from zero throughput.
+    boolean freshScan() { return level != null && lastScan > level.getGameTime() - 20; }
+    boolean noSurplus() { return noLocalSurplus && freshScan() && collected == 0 && lastIn == 0; }
 
     public CollectorEntity(BlockPos pos, BlockState state) {
         super(COLLECTOR_ENTITY.get(), pos, state);
@@ -139,6 +145,8 @@ public final class CollectorEntity extends BlockEntity {
         } finally {
             nearby.clear();
             intakeLeft -= available - left;
+            lastScan = world.getGameTime();
+            noLocalSurplus = available > 0 && left == available;
             change(available - left);
         }
     }
@@ -198,8 +206,12 @@ public final class CollectorEntity extends BlockEntity {
         int energy = ArmorItem.energy(stack);
         int capacity = ArmorTier.of(stack).capacity;
         int amount = port.extractEnergy(capacity - energy, false);
-        if (amount > 0) stack.set(ENERGY, energy + amount);
-        player.displayClientMessage(msg("charged", ArmorItem.format(amount), ArmorItem.format(energy + amount)), true);
+        if (amount > 0) {
+            stack.set(ENERGY, energy + amount);
+            player.displayClientMessage(msg("charged", ArmorItem.format(amount)), true);
+        } else {
+            player.displayClientMessage(msg(energy >= capacity ? "full" : stored == 0 ? "empty" : "busy"), true);
+        }
     }
 
     void wireless(Harness h) {
@@ -212,7 +224,7 @@ public final class CollectorEntity extends BlockEntity {
 
     Component status() {
         if (paused()) return msg("paused_summary", ArmorItem.format(stored));
-        return msg("summary", msg("running"), ArmorItem.format(stored), animals, lastIn, lastOut);
+        return msg("summary", ArmorItem.format(stored), animals, lastIn, lastOut);
     }
 
     @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider provider) {

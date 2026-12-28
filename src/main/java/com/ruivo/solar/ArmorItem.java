@@ -1,11 +1,8 @@
 package com.ruivo.solar;
 
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
-import java.util.List;
 import java.util.Locale;
 import static com.ruivo.solar.SolarArmor.*;
 
@@ -17,6 +14,12 @@ public final class ArmorItem extends Item {
     }
     public static int energy(ItemStack stack) {
         return Math.clamp(stack.getOrDefault(ENERGY, 0), 0, ArmorTier.of(stack).capacity);
+    }
+    /** Creative and recipe viewers use the same stacks as an empty or fully charged survival item. */
+    public static ItemStack variant(ArmorTier tier, boolean full) {
+        ItemStack stack = tier.item().getDefaultInstance();
+        if (full) stack.set(ENERGY, tier.capacity);
+        return stack;
     }
     public static String format(int value) { return String.format(Locale.ROOT, "%,d", value); }
     @Override public boolean isBarVisible(ItemStack stack) { return energy(stack) > 0; }
@@ -32,18 +35,4 @@ public final class ArmorItem extends Item {
         return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
     }
 
-    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        lines.add(msg("charge", format(energy(stack)), format(tier.capacity)).copy().withStyle(ChatFormatting.AQUA));
-        lines.add(msg("power", tier.ordinal()+1, tier.peak(), 25*tier.productionQuarters).copy().withStyle(ChatFormatting.GOLD));
-        lines.add(msg("base", tier.smart() ? 3 : 4).copy().withStyle(ChatFormatting.GRAY));
-        if (tier.smart()) lines.add(msg("smart").copy().withStyle(ChatFormatting.GREEN));
-        if (tier == ArmorTier.QUANTUM) {
-            CollectorLink link = stack.get(LINK);
-            lines.add(msg("link_hint").copy().withStyle(ChatFormatting.LIGHT_PURPLE));
-            if (link != null) lines.add(msg("target", link.target().dimension().location().toString(),
-                    link.target().pos().toShortString()).copy().withStyle(ChatFormatting.AQUA));
-        }
-        lines.add(msg("usage").copy().withStyle(ChatFormatting.GRAY));
-        lines.add(msg("shift").copy().withStyle(ChatFormatting.DARK_GRAY));
-    }
 }

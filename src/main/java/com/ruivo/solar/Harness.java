@@ -7,6 +7,8 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Unit;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -34,6 +36,10 @@ public final class Harness implements INBTSerializable<CompoundTag> {
     private boolean critical;
     private boolean connected;
     boolean connected() { return connected; }
+    CollectorLink link() { return armor.get(LINK); }
+    boolean cold() { return cold; }
+    int mushroomProgress() { return mushroomTime + pending; }
+    int pendingUnits() { return pending; }
     private long nextLink = Long.MIN_VALUE;
     ArmorTier tier() { return tier; }
     boolean linked() { return armor.has(LINK); }
@@ -113,10 +119,23 @@ public final class Harness implements INBTSerializable<CompoundTag> {
     private void stop(LivingEntity animal) {
         settle();
         if (powered) attributes(animal, previous, false);
+        regeneration(animal, false);
         powered = false;
         critical = connected = false;
         previous = null;
         wool = regrowth = 0;
+    }
+
+    private void regeneration(LivingEntity animal, boolean apply) {
+        if (apply) {
+            animal.addEffect(new MobEffectInstance(MobEffects.REGENERATION,
+                    MobEffectInstance.INFINITE_DURATION, tier.ordinal(), false, false));
+            return;
+        }
+        MobEffectInstance active = animal.getEffect(MobEffects.REGENERATION);
+        if (active != null && active.getDuration() == MobEffectInstance.INFINITE_DURATION
+                && active.getAmplifier() == tier.ordinal())
+            animal.removeEffect(MobEffects.REGENERATION);
     }
 
     // Weather and sky obstruction are sampled once per second, spread across entity IDs.
@@ -170,15 +189,18 @@ public final class Harness implements INBTSerializable<CompoundTag> {
         energy = Math.min(tier.capacity, running ? next : energy + generation);
         if (previous != profile || powered != running) {
             if (powered) attributes(animal, previous, false);
-            if (running) attributes(animal, profile, true);
-            else {
+            if (running) {
+                attributes(animal, profile, true);
+                regeneration(animal, true);
+            } else {
                 settle();
                 wool = regrowth = 0;
+                regeneration(animal, false);
             }
             previous = profile;
             powered = running;
         }
-        critical = running && tier.smart() && animal.getHealth() <= animal.getMaxHealth() * .5f;
+        critical = running && tier.smart() && animal.getHealth() < animal.getMaxHealth() * .5f;
         if (running) {
             if (careCooldown > 0) careCooldown--;
             if (critical && careCooldown == 0 && energy >= 200) {
@@ -231,8 +253,7 @@ public final class Harness implements INBTSerializable<CompoundTag> {
     }
 
     private void production(LivingEntity mob, Profile p) {
-        int interval = p.heal != null ? p.heal.interval() : 1200;
-        if (++healing >= interval) {
+        if (p.heal != null && ++healing >= p.heal.interval()) {
             healing = 0;
             if (mob.getHealth() < mob.getMaxHealth()) mob.heal((float)p.rate("regeneration", 1));
         }

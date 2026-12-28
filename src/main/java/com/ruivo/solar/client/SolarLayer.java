@@ -144,7 +144,7 @@ final class SolarLayer<T extends LivingEntity, M extends EntityModel<T>> extends
         HORSE(12, 7, 12, -9.75f, 1.3f, 210, 0),
         SADDLE(12, 4, 12, -9.75f, 2.8f, 139, 89),
         PACK(11, 4, 2, -9.8f, 2.8f, 133, 123),
-        GOAT(12, 11, 16, -19.75f, -2.4f, 0, 39),
+        GOAT(12, 11, 16, -18.75f, 0.6f, 0, 39),
         LLAMA(14, 11, 12, -4.75f, -1f, 190, 39),
         LLAMA_PACK(12, 11, 2, -4.9f, -1f, 172, 107),
         CAMEL(16, 6, 14, -13.75f, 0.25f, 142, 67),

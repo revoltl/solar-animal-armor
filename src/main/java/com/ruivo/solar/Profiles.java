@@ -20,6 +20,9 @@ public final class Profiles extends SimpleJsonResourceReloadListener {
     private static volatile Index profiles = new Index(Map.of(), Map.of());
     public Profiles() { super(new Gson(), "animal_profiles"); }
     public static List<ResourceLocation> ids() { return profiles.names.keySet().stream().sorted().toList(); }
+    static List<Spec> specs() {
+        return profiles.names.values().stream().map(p -> p.spec).sorted(Comparator.comparing(Spec::entity)).toList();
+    }
     public static Profile get(LivingEntity mob) { return profiles.types.get(mob.getType()); }
 
     public static double giftChance(LivingEntity cat, double fallback) {
@@ -66,7 +69,7 @@ public final class Profiles extends SimpleJsonResourceReloadListener {
         int count(LivingEntity mob) { return min + mob.getRandom().nextInt(max - min + 1); }
     }
 
-    record Spec(ResourceLocation entity, int energy, int cold, double growth, double breeding,
+    public record Spec(ResourceLocation entity, int energy, int cold, double growth, double breeding,
                 boolean frost, boolean enabled, double armor, int restartTicks, List<Effect> effects) {
         static final Codec<Spec> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.fieldOf("entity").forGetter(Spec::entity),
@@ -149,7 +152,7 @@ public final class Profiles extends SimpleJsonResourceReloadListener {
         Map<ResourceLocation, Profile> loaded = new HashMap<>();
         new TreeMap<>(files).forEach((path, json) -> {
             try {
-                Spec spec = Spec.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+                Spec spec = Spec.CODEC.parse(JsonOps.INSTANCE, CommonConfig.apply(json)).getOrThrow();
                 if (spec.enabled) loaded.put(spec.entity, new Profile(spec));
                 else loaded.remove(spec.entity);
             } catch (RuntimeException ex) {

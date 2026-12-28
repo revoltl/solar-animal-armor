@@ -16,6 +16,8 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.*;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
@@ -32,6 +34,7 @@ public final class SolarArmor {
     public static final String ID = "solar_animal_armor";
     public static final int CAPACITY = 48000;
     static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
+    static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
     static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, ID);
     static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, ID);
 
@@ -64,18 +67,32 @@ public final class SolarArmor {
             () -> BlockEntityType.Builder.of(CollectorEntity::new, COLLECTOR.get()).build(null));
     public static final DeferredItem<WarmMilk> MILK = milk("warm_milk");
     public static final DeferredItem<WarmMilk> GOAT_MILK = milk("warm_goat_milk");
+    public static final Supplier<CreativeModeTab> TAB = TABS.register(ID, () -> CreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.solar_animal_armor"))
+            .icon(() -> ARMOR.get().getDefaultInstance())
+            .displayItems((parameters, output) -> {
+                output.accept(PANEL);
+                output.accept(FABRIC);
+                addArmor(output);
+                addCollectors(output);
+                output.accept(MILK);
+                output.accept(GOAT_MILK);
+            }).build());
+
     private static DeferredItem<WarmMilk> milk(String name) {
         return ITEMS.registerItem(name, WarmMilk::new,
             new Item.Properties().stacksTo(16).food(new FoodProperties.Builder().nutrition(4)
                     .saturationModifier(0.3f).alwaysEdible().build()));
     }
 
-    public SolarArmor(IEventBus bus) {
+    public SolarArmor(IEventBus bus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.COMMON, CommonConfig.SPEC);
         COMPONENTS.register(bus);
         ATTACHMENTS.register(bus);
         BLOCKS.register(bus);
         ITEMS.register(bus);
         MACHINES.register(bus);
+        TABS.register(bus);
         bus.addListener(SolarArmor::capabilities);
         bus.addListener(SolarArmor::tabs);
         bus.addListener(ProfileList::register);
@@ -91,14 +108,30 @@ public final class SolarArmor {
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, COLLECTOR_ENTITY.get(), (machine, side) -> machine.port);
     }
 
+    private static void addArmor(CreativeModeTab.Output output) {
+        for (ArmorTier tier : ArmorTier.values()) {
+            output.accept(ArmorItem.variant(tier, false));
+            output.accept(ArmorItem.variant(tier, true));
+        }
+    }
+
+    public static ItemStack chargedCollector() {
+        ItemStack stack = COLLECTOR_ITEM.toStack();
+        stack.set(ENERGY, CollectorEntity.CAPACITY);
+        return stack;
+    }
+
+    private static void addCollectors(CreativeModeTab.Output output) {
+        output.accept(COLLECTOR_ITEM);
+        output.accept(chargedCollector());
+    }
+
     static void tabs(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
             event.accept(PANEL); event.accept(FABRIC);
         }
-        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-            event.accept(ARMOR); event.accept(EFFICIENT); event.accept(SMART); event.accept(QUANTUM);
-        }
-        if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) event.accept(COLLECTOR_ITEM);
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) addArmor(event);
+        if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) addCollectors(event);
         if (event.getTabKey() == CreativeModeTabs.FOOD_AND_DRINKS) { event.accept(MILK); event.accept(GOAT_MILK); }
     }
 

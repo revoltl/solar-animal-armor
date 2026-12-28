@@ -1,0 +1,57 @@
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+def jarTask = tasks.named('jar', Jar)
+def releaseDir = file("dist/${project.version}")
+def targets = file(providers.gradleProperty('modpacksFile').getOrElse('modpacks.txt'))
+
+tasks.register('installMod') {
+    group = 'distribution'
+    description = 'Build, archive and install the mod in the listed local instances.'
+    dependsOn tasks.named('build')
+    doLast {
+        def jar = jarTask.get().archiveFile.get().asFile
+        def prefix = jarTask.get().archiveBaseName.get() + '-'
+        if (!targets.isFile()) throw new GradleException("Missing modpack list: $targets")
+        def dirs = targets.readLines('UTF-8').collect { it.replace('\uFEFF', '').trim() }
+                .findAll { it && !it.startsWith('#') }
+                .collect { new File(it).canonicalFile }.unique()
+        if (!dirs) throw new GradleException("No mods folders in $targets")
+        dirs.each { dir ->
+            if (!dir.isDirectory() || !dir.name.equalsIgnoreCase('mods')) {
+                throw new GradleException("Invalid mods folder: $dir")
+            }
+        }
+
+        // Stage the replacement in the same directory so a failed copy preserves the installed jar.
+        def publish = { File dir ->
+            def dest = dir.toPath().resolve(jar.name)
+            if (Files.exists(dest) && Files.mismatch(jar.toPath(), dest) == -1L) {
+                logger.lifecycle("[OK] Unchanged: $dest")
+                return
+            }
+            def tmp = Files.createTempFile(dir.toPath(), jar.name, '.tmp')
+            try {
+                Files.copy(jar.toPath(), tmp, StandardCopyOption.REPLACE_EXISTING)
+                if (Files.mismatch(jar.toPath(), tmp) != -1L) throw new GradleException("Copy failed: $dest")
+                Files.move(tmp, dest, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                logger.lifecycle("[OK] Installed: $dest")
+            } finally {
+                Files.deleteIfExists(tmp)
+            }
+        }
+        Files.createDirectories(releaseDir.toPath())
+        publish(releaseDir)
+        dirs.each { dir ->
+            publish(dir)
+            dir.eachFile { old ->
+                if (old.name != jar.name && old.name.startsWith(prefix) &&
+                        old.name.substring(prefix.length()) ==~ /[0-9]+(?:\.[0-9]+)+\.jar/ &&
+                        old.isFile() && !Files.isSymbolicLink(old.toPath())) {
+                    Files.delete(old.toPath())
+                    logger.lifecycle("[OK] Removed previous version: $old")
+                }
+            }
+        }
+    }
+}

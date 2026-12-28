@@ -1,6 +1,8 @@
 package com.ruivo.solar;
 
-import java.util.List;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.*;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -9,18 +11,24 @@ import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-public record ProfileList(List<ResourceLocation> animals) implements CustomPacketPayload {
+// One snapshot per login or data pack reload. The client never consults integrated-server statics.
+public record ProfileList(List<Profiles.Spec> entries) implements CustomPacketPayload {
     public static volatile List<ResourceLocation> client = List.of();
+    public static volatile Map<ResourceLocation, Profiles.Spec> specs = Map.of();
     static final Type<ProfileList> TYPE = new Type<>(SolarArmor.id("profiles"));
-    static final StreamCodec<FriendlyByteBuf, ProfileList> CODEC = StreamCodec.composite(
-            ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs.list()), ProfileList::animals, ProfileList::new);
+    static final StreamCodec<FriendlyByteBuf, ProfileList> CODEC = ByteBufCodecs.fromCodec(Profiles.Spec.CODEC.listOf())
+            .map(ProfileList::new, ProfileList::entries).cast();
     @Override public Type<ProfileList> type() { return TYPE; }
 
     static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(TYPE, CODEC, (data, ctx) -> client = data.animals);
+        event.registrar("2").playToClient(TYPE, CODEC, (data, ctx) -> install(data.entries));
+    }
+    public static void install(List<Profiles.Spec> entries) {
+        client = entries.stream().map(Profiles.Spec::entity).toList();
+        specs = entries.stream().collect(Collectors.toUnmodifiableMap(Profiles.Spec::entity, Function.identity()));
     }
     static void send(OnDatapackSyncEvent event) {
-        ProfileList list = new ProfileList(Profiles.ids());
+        ProfileList list = new ProfileList(Profiles.specs());
         event.getRelevantPlayers().forEach(player -> PacketDistributor.sendToPlayer(player, list));
     }
 }
