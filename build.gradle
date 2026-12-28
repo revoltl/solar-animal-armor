@@ -1,0 +1,42 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = mod_version
+group = 'com.ruivo.solar'
+base { archivesName = 'solar_animal_armor-1.21.1' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    maven { url = uri('https://api.modrinth.com/maven'); content { includeGroup 'maven.modrinth' } }
+}
+def jade = file(findProperty('jadeJar') ?: '../../.minecraft/versions/ATM10SKY/mods/Jade-1.21.1-NeoForge-15.10.6.jar')
+dependencies {
+    def api = jade.isFile() ? files(jade) : 'maven.modrinth:jade:15.10.6+neoforge'
+    compileOnly api
+    if (project.hasProperty('withJade')) runtimeOnly api
+}
+neoForge {
+    version = project.neo_version
+    runs {
+        client { client() }
+        server { server(); programArgument '--nogui' }
+        gameTestServer {
+            type = 'gameTestServer'
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'solar_animal_armor'
+        }
+    }
+    mods { solar_animal_armor { sourceSet(sourceSets.main) } }
+}
+if (project.hasProperty('gameTests')) {
+    sourceSets.main.java.srcDir 'src/gametest/java'
+    sourceSets.main.resources.srcDir 'src/gametest/resources'
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+processResources {
+    inputs.property 'version', project.version
+    filteringCharset = 'UTF-8'
+    filesMatching('META-INF/neoforge.mods.toml') { expand(version: project.version) }
+}
+jar { from('LICENSE') }

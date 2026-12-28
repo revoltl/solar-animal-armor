@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="solar_animal_armor"
+version="${version}"
+displayName="太阳能披甲 | Solar Animal Armor"
+authors="Ruivo"
+description='''给你的动物装上太阳能板！白天收集阳光，夜间提供温暖。让绵羊长出更多羊毛，让母鸡产下更多鸡蛋，让你的牧场迈入清洁能源时代！'''
+
+[[mixins]]
+config="solar_animal_armor.mixins.json"
+
+[[dependencies.solar_animal_armor]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.250,21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.solar_animal_armor]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"

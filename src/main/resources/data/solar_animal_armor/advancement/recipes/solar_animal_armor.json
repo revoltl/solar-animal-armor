@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "materials": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "solar_animal_armor:thermal_fabric"
+          }
+        ]
+      }
+    },
+    "crafted": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "solar_animal_armor:solar_animal_armor"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "materials",
+      "crafted"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "solar_animal_armor:solar_animal_armor"
+    ]
+  }
+}

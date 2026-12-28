@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "FPF",
+    "LRL",
+    "FIF"
+  ],
+  "key": {
+    "F": {
+      "item": "solar_animal_armor:thermal_fabric"
+    },
+    "P": {
+      "item": "solar_animal_armor:flexible_solar_panel"
+    },
+    "L": {
+      "tag": "c:leathers"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    }
+  },
+  "result": {
+    "id": "solar_animal_armor:solar_animal_armor",
+    "count": 1
+  }
+}

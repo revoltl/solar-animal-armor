@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": {
+    "item": "solar_animal_armor:flexible_solar_panel"
+  },
+  "base": {
+    "item": "solar_animal_armor:solar_animal_armor"
+  },
+  "addition": {
+    "item": "minecraft:gold_block"
+  },
+  "result": {
+    "id": "solar_animal_armor:efficient_solar_animal_armor",
+    "count": 1
+  }
+}

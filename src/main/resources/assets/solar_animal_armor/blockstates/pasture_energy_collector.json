@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "solar_animal_armor:block/pasture_energy_collector"
+    },
+    "lit=true": {
+      "model": "solar_animal_armor:block/pasture_energy_collector_on"
+    }
+  }
+}

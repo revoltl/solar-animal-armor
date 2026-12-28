@@ -1,0 +1,16 @@
+{
+  "entity": "minecraft:cow",
+  "energy_cost": 2,
+  "cold_energy_cost": 4,
+  "growth_multiplier": 1.5,
+  "breeding_multiplier": 1.25,
+  "effects": [
+    {
+      "type": "solar_animal_armor:interaction_product",
+      "interval": 6000,
+      "capacity": 3,
+      "item": "solar_animal_armor:warm_milk",
+      "container": "minecraft:glass_bottle"
+    }
+  ]
+}

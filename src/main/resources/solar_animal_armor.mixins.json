@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.ruivo.solar.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["SheepMixin", "CatGiftMixin", "StriderMixin", "AxolotlBucketMixin", "HiveOccupantMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
