@@ -227,7 +227,8 @@ public final class JadeIntegration implements IWailaPlugin {
             case "interaction_product" -> {
                 if (!t.contains("milk")) return;
                 int n = t.getInt("milk");
-                tip.add(label("stock", e.item().orElseThrow().getDescription(), n, e.capacity()));
+                tip.add(label(n > e.capacity() ? "surplus_stock" : "stock",
+                        e.item().orElseThrow().getDescription(), n, e.capacity()));
                 if (n > 0 && (expand || !powered || n >= e.capacity())) {
                     tip.add(label("collect", e.container().orElseThrow().getDescription()).withStyle(ChatFormatting.GREEN));
                 }

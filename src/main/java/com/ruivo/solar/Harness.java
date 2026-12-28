@@ -7,8 +7,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Unit;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -52,6 +50,7 @@ public final class Harness implements INBTSerializable<CompoundTag> {
     }
     double ageFraction;
     private boolean cold, powered;
+    private boolean legacyRegen;
     private Profile previous;
     private long sampleAt;
     boolean equipped() { return !armor.isEmpty(); }
@@ -66,6 +65,7 @@ public final class Harness implements INBTSerializable<CompoundTag> {
     @Override public CompoundTag serializeNBT(HolderLookup.Provider provider) {
         CompoundTag tag = new CompoundTag();
         if (equipped()) tag.put("armor", flush().save(provider));
+        if (!legacyRegen) tag.putBoolean("trackedRegen", true);
         tag.putInt("product", product);
         tag.putInt("productTime", productTime);
         tag.putInt("wool", wool);
@@ -82,6 +82,7 @@ public final class Harness implements INBTSerializable<CompoundTag> {
     }
     @Override public void deserializeNBT(HolderLookup.Provider provider, CompoundTag tag) {
         if (tag.contains("armor")) equip(ItemStack.parseOptional(provider, tag.getCompound("armor")));
+        legacyRegen = equipped() && !tag.getBoolean("trackedRegen");
         product = tag.getInt("product");
         productTime = tag.getInt("productTime");
         wool = tag.getInt("wool");
@@ -109,6 +110,7 @@ public final class Harness implements INBTSerializable<CompoundTag> {
     }
 
     ItemStack remove(LivingEntity animal) {
+        if (legacyRegen) migrateRegen(animal);
         ItemStack result = flush();
         armor = ItemStack.EMPTY;
         stop(animal);
@@ -119,23 +121,16 @@ public final class Harness implements INBTSerializable<CompoundTag> {
     private void stop(LivingEntity animal) {
         settle();
         if (powered) attributes(animal, previous, false);
-        regeneration(animal, false);
+        SolarRegeneration.stop(animal);
         powered = false;
         critical = connected = false;
         previous = null;
         wool = regrowth = 0;
     }
 
-    private void regeneration(LivingEntity animal, boolean apply) {
-        if (apply) {
-            animal.addEffect(new MobEffectInstance(MobEffects.REGENERATION,
-                    MobEffectInstance.INFINITE_DURATION, tier.ordinal(), false, false));
-            return;
-        }
-        MobEffectInstance active = animal.getEffect(MobEffects.REGENERATION);
-        if (active != null && active.getDuration() == MobEffectInstance.INFINITE_DURATION
-                && active.getAmplifier() == tier.ordinal())
-            animal.removeEffect(MobEffects.REGENERATION);
+    private void migrateRegen(LivingEntity animal) {
+        legacyRegen = false;
+        SolarRegeneration.migrate(animal, tier.ordinal());
     }
 
     // Weather and sky obstruction are sampled once per second, spread across entity IDs.
@@ -164,6 +159,7 @@ public final class Harness implements INBTSerializable<CompoundTag> {
 
     void tick(LivingEntity animal, Profile profile) {
         if (!equipped()) return;
+        if (legacyRegen) migrateRegen(animal);
         if (profile == null) {
             stop(animal);
             generation = cost = 0;
@@ -191,17 +187,17 @@ public final class Harness implements INBTSerializable<CompoundTag> {
             if (powered) attributes(animal, previous, false);
             if (running) {
                 attributes(animal, profile, true);
-                regeneration(animal, true);
             } else {
                 settle();
                 wool = regrowth = 0;
-                regeneration(animal, false);
+                SolarRegeneration.stop(animal);
             }
             previous = profile;
             powered = running;
         }
         critical = running && tier.smart() && animal.getHealth() < animal.getMaxHealth() * .5f;
         if (running) {
+            SolarRegeneration.ensure(animal, tier.ordinal());
             if (careCooldown > 0) careCooldown--;
             if (critical && careCooldown == 0 && energy >= 200) {
                 animal.heal(2);

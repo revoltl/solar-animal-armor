@@ -32,7 +32,7 @@ public final class CollectorEntity extends BlockEntity {
     private final ArrayList<Mob> nearby = new ArrayList<>();
     private final Vec3 center;
     private final AABB bounds;
-    private long budgetTick = Long.MIN_VALUE, nextScan = Long.MIN_VALUE;
+    private long budgetTick = Long.MIN_VALUE, nextScan = Long.MIN_VALUE, windowStart;
     private UUID identity = UUID.randomUUID(), owner;
     private final List<BlockCapabilityCache<IEnergyStorage,Direction>> faces = new ArrayList<>(6);
     int animals, lastIn, lastOut;
@@ -75,8 +75,10 @@ public final class CollectorEntity extends BlockEntity {
             // First scan is immediate. Extend the first window to align subsequent
             // scans without issuing a second intake budget within 20 ticks.
             nextScan = now + 20 + (nextScan == Long.MIN_VALUE ? Math.floorMod(scanPhase - now, 20) : 0);
-            lastIn = collected / 20;
-            lastOut = sent / 20;
+            long elapsed = Math.max(1L, now - windowStart);
+            lastIn = (int)(collected / elapsed);
+            lastOut = (int)(sent / elapsed);
+            windowStart = now;
             collected = sent = 0;
             intakeLeft = RATE * 20;
             scanPending = true;

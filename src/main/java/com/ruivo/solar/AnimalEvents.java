@@ -67,7 +67,8 @@ public final class AnimalEvents {
                 player.setItemInHand(event.getHand(), ItemUtils.createFilledResult(held, player, new ItemStack(product.item().orElseThrow())));
                 animal.playSound(SoundEvents.BOTTLE_FILL);
                 h.refresh(animal);
-            } else player.displayClientMessage(msg("waiting", product.item().orElseThrow().getDescription(), h.productTime * 100L / product.interval()), true);
+            } else player.displayClientMessage(msg("waiting", product.item().orElseThrow().getDescription(),
+                    Math.min(100, h.productTime * 100L / product.interval())), true);
         }
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.sidedSuccess(client));

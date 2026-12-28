@@ -47,7 +47,7 @@ final class GuideView implements IRecipeWidget, IJeiInputHandler {
         effect = !name.isEmpty() && I18n.exists(ID + ".guide." + name) ? tr(name) : Component.empty();
         tier = focus.isEmpty() ? (page.section().equals("wireless") ? ArmorTier.QUANTUM : ArmorTier.SOLAR) : ArmorTier.of(focus);
         full = focus.isEmpty() || ArmorItem.energy(focus) == tier.capacity;
-        for (ArmorTier t : ArmorTier.values()) gear[t.ordinal()] = ArmorItem.variant(t, false);
+        for (ArmorTier t : ArmorTier.values()) gear[t.ordinal()] = ArmorItem.variant(t, full);
         updateText();
     }
 

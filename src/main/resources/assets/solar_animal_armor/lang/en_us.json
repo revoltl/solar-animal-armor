@@ -75,6 +75,7 @@
   "solar_animal_armor.jade.generation": "Generation  %s FE/t",
   "solar_animal_armor.jade.usage": "Consumption  %s FE/t",
   "solar_animal_armor.jade.stock": "%s  %s / %s",
+  "solar_animal_armor.jade.surplus_stock": "%s  %s stored (current limit %s)",
   "solar_animal_armor.jade.collect": "Right-click with %s to collect.",
   "solar_animal_armor.jade.next": "Next serving in %s",
   "solar_animal_armor.jade.regrow": "Wool regrowth  %s%%",
