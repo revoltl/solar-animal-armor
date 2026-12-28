@@ -1,16 +1,18 @@
-# 太阳能披甲 · Solar Animal Armor 1.1.1
+# 太阳能披甲 · Solar Animal Armor 1.1.2
 
 Ruivo · MIT · Minecraft Java 1.21.1 · NeoForge 21.1.250 及以上的 21.1 系列 · Java 21
 
 给你的动物装上太阳能板！白天收集阳光，夜间提供温暖。让绵羊长出更多羊毛，让母鸡产下更多鸡蛋，让你的牧场迈入清洁能源时代！
 
-![牧场收集器向相邻的星岩科技破碎机供电](docs/industry.png)
+![左侧收集器正在工作，右侧收集器被红石暂停](docs/art-1.1.2/farm.png)
 
-图中的破碎机来自可选的星岩科技。只安装本模组时，也能给手持披甲充电、储存余电和使用跨维度供能。
+左侧收集器的青色指示灯亮起，右侧受到红石信号暂停。两台都使用完整的方块模型。披甲的铜线、皮带、储能盒和指示灯画在同一张贴图里。
+
+[拖动查看 1.1.1 与 1.1.2 对比](docs/art-1.1.2/index.html) · [收集器贴图](art/energy-preview.png) · [物品图标](art/items-preview.png) · [六种工作灯](docs/art-1.1.2/lights.png)
 
 ## 快速上手
 
-将 `solar_animal_armor-1.21.1-1.1.1.jar` 放进对应实例的 `mods` 目录。从 1.0.0 或 1.1.0 升级时请替换旧包，已有披甲沿用 T1 注册名、储能组件和动物生产进度。联机时服务端和客户端都安装。无需其他模组。选装 Jade 后，准星对准动物即可查看电量、功率和生产进度。
+将 `solar_animal_armor-1.21.1-1.1.2.jar` 放进对应实例的 `mods` 目录。从 1.0.0、1.1.0 或 1.1.1 升级时请替换旧包，已有披甲沿用 T1 注册名、储能组件和动物生产进度。联机时服务端和客户端都安装。无需其他模组。选装 Jade 后，准星对准动物即可查看电量、功率和生产进度。
 
 | 操作 | 效果 |
 | --- | --- |
@@ -39,9 +41,9 @@ Ruivo · MIT · Minecraft Java 1.21.1 · NeoForge 21.1.250 及以上的 21.1 系
 
 ## 四级披甲与锻造台
 
-![左侧储能盒和不同背板](docs/armor111-0.png)
+![左侧储能盒和不同背板](docs/art-1.1.2/shell-left.png)
 
-![右侧工作灯、剪毛和鞍座适配](docs/armor111-1.png)
+![右侧工作灯、剪毛和鞍座适配](docs/art-1.1.2/shell-right.png)
 
 每次升级把柔性光伏板放在锻造台左槽、上一级披甲放中槽、升级材料放右槽。升级消耗光伏板和材料，电量与自定义名称保留。
 
@@ -106,7 +108,7 @@ T3 和 T4 会将寒冷时增加的耗电减半，默认从 4 降到 3 FE/t。供
 
 ## 自定义与开发
 
-[数据包说明](docs/profiles.md) · [内置配置](src/main/resources/data/solar_animal_armor/animal_profiles) · [客户端模型预览](docs/armor111-0.png)
+[数据包说明](docs/profiles.md) · [内置配置](src/main/resources/data/solar_animal_armor/animal_profiles) · [模型、贴图和版本回退](docs/art-1.1.2/README.md)
 
 ```powershell
 .\gradlew.bat build
@@ -128,4 +130,4 @@ T3 和 T4 会将寒冷时增加的耗电减半，默认从 4 降到 3 FE/t。供
 /give @s solar_animal_armor:pasture_energy_collector
 ```
 
-[1.1.1 更新说明](CHANGELOG.md) · [本地性能图表](docs/audit-1.1.1/report.html) · [1.1.1 更新与性能对比](docs/audit-1.1.1/README.md) · [复测工具](tools/benchmark/README.md) · [1.1.0 游戏测试与联动实测](docs/energy-tests.md) · [首版验证记录](docs/verification.md)
+[1.1.2 更新说明](CHANGELOG.md) · [本地性能图表](docs/audit-1.1.1/report.html) · [1.1.1 更新与性能对比](docs/audit-1.1.1/README.md) · [复测工具](tools/benchmark/README.md) · [1.1.0 游戏测试与联动实测](docs/energy-tests.md) · [首版验证记录](docs/verification.md)
