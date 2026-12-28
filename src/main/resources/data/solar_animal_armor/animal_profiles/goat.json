@@ -1,13 +1,10 @@
 {
   "entity": "minecraft:goat",
-  "energy_cost": 2,
-  "cold_energy_cost": 4,
-  "growth_multiplier": 1.5,
-  "breeding_multiplier": 1.75,
   "effects": [
     {
       "type": "solar_animal_armor:interaction_product",
-      "interval": 6000,
+      "base_seconds": 300,
+      "reduction_per_level": 10,
       "capacity": 3,
       "item": "solar_animal_armor:warm_goat_milk",
       "container": "minecraft:glass_bottle"

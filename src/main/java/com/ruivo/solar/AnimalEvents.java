@@ -51,6 +51,7 @@ public final class AnimalEvents {
                     } else {
                         h = animal.getData(HARNESS);
                         h.equip(held.copyWithCount(1));
+                        h.protection(animal, true);
                         held.consume(1, player);
                         h.refresh(animal);
                     }
@@ -61,14 +62,13 @@ public final class AnimalEvents {
             if (client || p == null) return;
             Profiles.Effect product = p.effect("interaction_product");
             if (product == null || !held.is(product.container().orElseThrow())) return;
-            h.settle();
             if (h.product > 0) {
                 h.product--;
                 player.setItemInHand(event.getHand(), ItemUtils.createFilledResult(held, player, new ItemStack(product.item().orElseThrow())));
                 animal.playSound(SoundEvents.BOTTLE_FILL);
                 h.refresh(animal);
             } else player.displayClientMessage(msg("waiting", product.item().orElseThrow().getDescription(),
-                    Math.min(100, h.productTime * 100L / product.interval())), true);
+                    Math.min(100, h.milk.elapsed() * 100L / product.interval(h.tier()))), true);
         }
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.sidedSuccess(client));
@@ -115,12 +115,11 @@ public final class AnimalEvents {
         LivingEntity mob = event.getEntity();
         if (!mob.hasData(HARNESS)) return;
         Harness h = mob.getData(HARNESS);
-        h.settle();
         Profiles.Profile p = Profiles.get(mob);
         if (p != null && !mob.isBaby() && mob.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBLOOT)) {
             if (p.has("fattening")) {
                 Profiles.Effect e = p.effect("fattening");
-                int bonus = e.level(h.fat) * e.bonus();
+                int bonus = Math.min(e.capacity(), h.fat);
                 boolean cooked = mob.isOnFire() || event.getSource().is(DamageTypeTags.IS_FIRE)
                         || e.cooked().isPresent() && event.getDrops().stream().anyMatch(drop -> drop.getItem().is(e.cooked().get()));
                 if (bonus > 0) add(event, new ItemStack(cooked ? e.cooked().orElse(e.item().get()) : e.item().get(), bonus));

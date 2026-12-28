@@ -1,8 +1,14 @@
 {
   "entity": "minecraft:turtle",
-  "energy_cost": 2,
-  "cold_energy_cost": 4,
-  "growth_multiplier": 2,
-  "breeding_multiplier": 1.75,
-  "effects": []
+  "effects": [
+    {
+      "type": "solar_animal_armor:periodic_drop",
+      "base_seconds": 900,
+      "reduction_per_level": 10,
+      "items": [
+        "minecraft:turtle_egg",
+        "minecraft:turtle_scute"
+      ]
+    }
+  ]
 }

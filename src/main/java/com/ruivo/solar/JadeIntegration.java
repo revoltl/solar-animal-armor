@@ -11,10 +11,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Chicken;
-import net.minecraft.world.entity.animal.MushroomCow;
 import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.animal.armadillo.Armadillo;
-import net.minecraft.world.item.Items;
 import snownee.jade.api.*;
 import snownee.jade.api.config.IPluginConfig;
 import snownee.jade.api.ui.BoxStyle;
@@ -153,24 +151,23 @@ public final class JadeIntegration implements IWailaPlugin {
             if (p == null) return;
             if (h.powered() && mob instanceof AgeableMob animal && animal.getAge() != 0) {
                 int age = animal.getAge();
-                double rate = age < 0 ? p.rate("growth_boost", p.spec.growth()) : p.rate("breeding_boost", p.spec.breeding());
+                double rate = age < 0 ? p.spec.growth() : p.spec.breeding();
                 if (rate > 1) tag.putInt("ageTicks", (int)Math.copySign(Math.ceil(Math.abs((double)age) / rate), age));
             }
             if (mob.isBaby()) return;
-            // Pending production is read without flushing, so inspecting the entity
-            // never resets its batching deadline or advances any gameplay clock.
-            int pending = h.pendingUnits();
             if (p.milk != null) {
                 tag.putInt("milk", h.product);
-                tag.putInt("milkTicks", h.productTime + pending);
+                tag.putInt("milkTicks", h.milk.elapsed());
             }
             if (mob instanceof Sheep sheep && h.powered()) {
-                if (p.regrow != null && sheep.isSheared()) tag.putInt("regrow", h.regrowth);
-                if (p.extraWool != null) tag.putInt("bonus", h.wool);
+                if (p.regrow != null && sheep.isSheared()) tag.putInt("regrow", h.regrowth.elapsed());
+                if (p.extraWool != null) tag.putInt("bonus", h.wool.elapsed());
             }
-            if (p.pork != null) tag.putInt("fat", h.fat + pending);
-            if (p.drop != null) tag.putInt("drop", h.dropTime + pending);
-            if (p.mushrooms != null && mob instanceof MushroomCow) tag.putInt("mushrooms", h.mushroomProgress());
+            if (p.pork != null) {
+                tag.putInt("fat", h.fat);
+                tag.putInt("feeding", h.feeding.elapsed());
+            }
+            if (p.drop != null) tag.putInt("drop", h.drop.elapsed());
             if (p.has("egg_laying") && mob instanceof Chicken c && !c.isChickenJockey()) tag.putInt("eggs", c.eggTime);
             if (p.has("scute") && mob instanceof Armadillo arm) tag.putInt("scute", arm.scuteTime);
         }
@@ -202,7 +199,6 @@ public final class JadeIntegration implements IWailaPlugin {
             }
             if (powered && mob.isBaby()) {
                 double growth = spec.growth();
-                for (var e : spec.effects()) if (e.type().getPath().equals("growth_boost")) growth = e.amount();
                 tip.add(label("growth", number(growth)));
             }
             for (var e : spec.effects()) {
@@ -217,8 +213,8 @@ public final class JadeIntegration implements IWailaPlugin {
         }
     }
 
-    private static Component remaining(int ticks, ArmorTier tier) {
-        return time((int)Math.ceil(Math.max(0, ticks) / (5d * tier.productionQuarters)));
+    private static Component remaining(int ticks) {
+        return time((int)Math.ceil(Math.max(0, ticks) / 20d));
     }
 
     private static void production(ITooltip tip, CompoundTag t, ArmorTier tier, Profiles.Effect e,
@@ -232,42 +228,36 @@ public final class JadeIntegration implements IWailaPlugin {
                 if (n > 0 && (expand || !powered || n >= e.capacity())) {
                     tip.add(label("collect", e.container().orElseThrow().getDescription()).withStyle(ChatFormatting.GREEN));
                 }
-                if (powered && n < e.capacity()) tip.add(label("next", remaining(e.interval() - t.getInt("milkTicks"), tier)));
+                if (powered && n < e.capacity()) tip.add(label("next", remaining(e.interval(tier) - t.getInt("milkTicks"))));
             }
             case "wool_regrowth" -> {
-                if (t.contains("regrow")) tip.add(label("regrow", Math.min(100, t.getInt("regrow") * 100L / e.interval())));
+                if (t.contains("regrow")) tip.add(label("regrow", Math.min(100, t.getInt("regrow") * 100L / e.interval(tier))));
             }
             case "extra_wool" -> {
                 if (!t.contains("bonus")) return;
                 int progress = t.getInt("bonus");
-                if (progress >= e.required()) tip.add(label("wool_ready").withStyle(ChatFormatting.GREEN));
-                else tip.add(label("wool", progress * 100L / e.required()));
+                if (progress >= e.interval(tier)) tip.add(label("wool_ready").withStyle(ChatFormatting.GREEN));
+                else tip.add(label("wool", progress * 100L / e.interval(tier)));
             }
             case "fattening" -> {
                 if (!t.contains("fat")) return;
-                int ticks = t.getInt("fat");
-                int level = e.level(ticks);
+                int level = Math.min(e.capacity(), t.getInt("fat"));
                 tip.add(label("fat", level < LEVELS.size() ? LEVELS.get(level) : level));
-                if (level > 0) tip.add(label("meat", e.item().orElseThrow().getDescription(), level * e.bonus()));
-                if (powered && level < e.thresholds().size()) {
-                    tip.add(label("level_up", remaining(e.thresholds().get(level) - ticks, tier)));
-                }
+                if (level > 0) tip.add(label("meat", e.item().orElseThrow().getDescription(), level));
+                if (powered && level < e.capacity())
+                    tip.add(label("level_up", remaining(e.interval(tier) - t.getInt("feeding"))));
             }
             case "periodic_drop" -> {
                 if (powered && t.contains("drop")) {
-                    tip.add(label("drop", e.item().orElseThrow().getDescription(), remaining(e.interval() - t.getInt("drop"), tier)));
-                }
-            }
-            case "mushrooms" -> {
-                if (powered && t.contains("mushrooms") && mob instanceof MushroomCow cow) {
-                    var item = cow.getVariant() == MushroomCow.MushroomType.BROWN ? Items.BROWN_MUSHROOM : Items.RED_MUSHROOM;
-                    tip.add(label("drop", item.getDescription(), remaining(e.interval() - t.getInt("mushrooms"), tier)));
+                    var names = e.items().stream().map(i -> i.getDescription().getString())
+                            .collect(java.util.stream.Collectors.joining(" / "));
+                    tip.add(label("drop", names, remaining(e.interval(tier) - t.getInt("drop"))));
                 }
             }
             case "egg_laying", "scute" -> {
                 String key = e.type().getPath().equals("egg_laying") ? "eggs" : "scute";
                 if (!t.contains(key)) return;
-                double rate = powered ? Math.round(e.tuning().multiplier() * 1000) * tier.productionQuarters / 4000d : 1;
+                double rate = powered ? e.speedPercent(tier) / 100d : 1;
                 int seconds = (int)Math.ceil(t.getInt(key) / (20 * rate));
                 tip.add(label(key, time(Math.max(0, seconds))), DROP_TIMER);
             }
@@ -281,24 +271,19 @@ public final class JadeIntegration implements IWailaPlugin {
             case "attribute_modifier" -> {
                 var attribute = e.attribute().orElseThrow();
                 if (mob.getAttribute(attribute) != null) {
-                    tip.add(label("attribute", Component.translatable(attribute.value().getDescriptionId()), percent(e.amount())));
+                    tip.add(label("attribute", Component.translatable(attribute.value().getDescriptionId()), e.value(tier)));
                 }
             }
-            case "regeneration" -> tip.add(label("heal", time((int)Math.ceil(e.interval() / 20d)), number(e.amount())));
-            case "dash" -> tip.add(label("dash", percent(e.tuning().reduction())));
+            case "dash" -> tip.add(label("dash", e.value(tier)));
             case "strider_heat" -> tip.add(label("strider"));
-            case "morning_gift" -> tip.add(label("gift", percent(e.tuning().chance())));
+            case "morning_gift" -> tip.add(label("gift", e.value(tier)));
             case "life_support" -> {
                 if (!mob.isInWaterRainOrBubble()) tip.add(label("support"));
             }
             case "cooling" -> tip.add(label("cooling"));
             case "pollination", "sniffing" -> {
-                if (!mob.isBaby()) tip.add(label(e.type().getPath(), number(e.tuning().multiplier() * tier.productionQuarters / 4)));
+                if (!mob.isBaby()) tip.add(label(e.type().getPath(), number(e.speedPercent(tier) / 100d)));
             }
         }
-    }
-
-    private static String percent(double fraction) {
-        return number(Math.round(fraction * 10000) / 100d);
     }
 }

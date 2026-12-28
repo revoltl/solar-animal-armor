@@ -70,7 +70,7 @@ public final class ClientEvents {
         lines.add(tip(AQUA, "peak", format(tier.peak())));
         if (!ProfileList.specs.isEmpty())
             drawCosts(tier).forEach(line -> lines.add(line.copy().withStyle(GRAY)));
-        lines.add(tip(GREEN, "speed", 25 * tier.productionQuarters));
+        lines.add(msg("guide.defense", tier.armor).copy().withStyle(GREEN));
         if (tier.smart()) {
             lines.add(tip(GOLD, "care"));
             lines.add(tip(GRAY, "care_trigger"));

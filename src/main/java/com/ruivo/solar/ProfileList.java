@@ -21,7 +21,10 @@ public record ProfileList(List<Profiles.Spec> entries) implements CustomPacketPa
     @Override public Type<ProfileList> type() { return TYPE; }
 
     static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("2").playToClient(TYPE, CODEC, (data, ctx) -> install(data.entries));
+        var registrar = event.registrar("3");
+        registrar.playToClient(TYPE, CODEC, (data, ctx) -> install(data.entries));
+        registrar.playToClient(RangePreview.TYPE, RangePreview.CODEC,
+                (data, ctx) -> com.ruivo.solar.client.CollectorPreview.show(data));
     }
     public static void install(List<Profiles.Spec> entries) {
         client = entries.stream().map(Profiles.Spec::entity).toList();

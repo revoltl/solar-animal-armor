@@ -2,6 +2,8 @@ package com.ruivo.solar;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -41,8 +43,11 @@ public final class CollectorBlock extends BaseEntityBlock {
 
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof CollectorEntity be)
+        if (player instanceof ServerPlayer viewer
+                && level.getBlockEntity(pos) instanceof CollectorEntity be) {
             player.displayClientMessage(be.status(), true);
+            PacketDistributor.sendToPlayer(viewer, be.preview());
+        }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 

@@ -123,6 +123,17 @@ public final class CollectorEntity extends BlockEntity {
         return mob.isAlive() && mob.distanceToSqr(center) <= RADIUS * RADIUS;
     }
 
+    RangePreview preview() {
+        List<Integer> ids = new ArrayList<>();
+        if (!paused() && stored < CAPACITY) {
+            for (Mob mob : level.getEntitiesOfClass(Mob.class, bounds, this::inRange)) {
+                Harness h = mob.getExistingDataOrNull(HARNESS);
+                if (h != null && h.collectible()) ids.add(mob.getId());
+            }
+        }
+        return new RangePreview(worldPosition, ids);
+    }
+
     private void scan(ServerLevel world) {
         // Keep array capacity but no entity references between scans. Resolve each
         // attachment once, counting the rest even after the intake budget is spent.

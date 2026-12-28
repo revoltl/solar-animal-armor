@@ -12,6 +12,7 @@ import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.effect.MobEffect;
 
 import java.util.*;
 
@@ -27,50 +28,56 @@ public final class Profiles extends SimpleJsonResourceReloadListener {
 
     public static double giftChance(LivingEntity cat, double fallback) {
         Profile p = get(cat);
-        return p != null && p.has("morning_gift") ? p.effect("morning_gift").tuning.chance() : fallback;
+        return p != null && p.has("morning_gift")
+                ? p.effect("morning_gift").value(cat.getData(SolarArmor.HARNESS).tier()) / 100d : fallback;
     }
 
-    public record Tuning(double multiplier, double chance, double reduction, int extraCost) {
-        static final com.mojang.serialization.MapCodec<Tuning> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
-                Codec.doubleRange(1, 100).optionalFieldOf("multiplier", 1.5).forGetter(Tuning::multiplier),
-                Codec.doubleRange(0, 1).optionalFieldOf("chance", 0.9).forGetter(Tuning::chance),
-                Codec.doubleRange(0, 0.9).optionalFieldOf("cooldown_reduction", 0.3).forGetter(Tuning::reduction),
-                Codec.intRange(0, 48000).optionalFieldOf("extra_energy_cost", 2).forGetter(Tuning::extraCost)
-        ).apply(i, Tuning::new));
-    }
-
-    public record Effect(ResourceLocation type, int interval, int min, int max, int required, int capacity,
-                         Optional<Item> item, Optional<Item> cooked, Optional<Item> container,
-                         List<Integer> thresholds, int bonus, Optional<Holder<Attribute>> attribute, double amount, Tuning tuning) {
-        private static final Codec<Integer> TIME = Codec.intRange(1, 100000000);
+    public record Effect(ResourceLocation type, int seconds, int reduction, int min, int max, int capacity,
+                         Optional<Item> item, Optional<Item> cooked, Optional<Item> container, List<Item> items,
+                         Optional<Holder<Attribute>> attribute, Optional<Holder<MobEffect>> potion,
+                         int base, int step, int extraCost) {
         private static final Codec<Integer> COUNT = Codec.intRange(1, 64);
         private static final Codec<Effect> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.fieldOf("type").forGetter(Effect::type),
-                TIME.optionalFieldOf("interval", 1200).forGetter(Effect::interval),
+                Codec.intRange(1, 1000000).optionalFieldOf("base_seconds", 60).forGetter(Effect::seconds),
+                Codec.intRange(0, 33).optionalFieldOf("reduction_per_level", 10).forGetter(Effect::reduction),
                 COUNT.optionalFieldOf("min", 1).forGetter(Effect::min),
                 COUNT.optionalFieldOf("max", 1).forGetter(Effect::max),
-                TIME.optionalFieldOf("required_ticks", 1200).forGetter(Effect::required),
                 COUNT.optionalFieldOf("capacity", 3).forGetter(Effect::capacity),
                 BuiltInRegistries.ITEM.byNameCodec().optionalFieldOf("item").forGetter(Effect::item),
                 BuiltInRegistries.ITEM.byNameCodec().optionalFieldOf("cooked_item").forGetter(Effect::cooked),
                 BuiltInRegistries.ITEM.byNameCodec().optionalFieldOf("container").forGetter(Effect::container),
-                TIME.listOf().optionalFieldOf("thresholds", List.of()).forGetter(Effect::thresholds),
-                COUNT.optionalFieldOf("bonus_per_level", 1).forGetter(Effect::bonus),
+                BuiltInRegistries.ITEM.byNameCodec().listOf().optionalFieldOf("items", List.of()).forGetter(Effect::items),
                 BuiltInRegistries.ATTRIBUTE.holderByNameCodec().optionalFieldOf("attribute").forGetter(Effect::attribute),
-                Codec.doubleRange(0, 100).optionalFieldOf("amount", 1.0).forGetter(Effect::amount),
-                Tuning.CODEC.forGetter(Effect::tuning)
+                BuiltInRegistries.MOB_EFFECT.holderByNameCodec().optionalFieldOf("effect").forGetter(Effect::potion),
+                Codec.intRange(0, 1000).optionalFieldOf("base", 1).forGetter(Effect::base),
+                Codec.intRange(0, 1000).optionalFieldOf("per_level", 0).forGetter(Effect::step),
+                Codec.intRange(0, 48000).optionalFieldOf("extra_energy_cost", 2).forGetter(Effect::extraCost)
         ).apply(i, Effect::new));
 
-        int level(int ticks) {
-            int result = 0;
-            for (int threshold : thresholds) if (ticks >= threshold) result++;
-            return result;
+        public String kind() { return type.getPath(); }
+        public int seconds(ArmorTier tier) {
+            return Math.max(1, (seconds * (100 - reduction * tier.ordinal()) + 50) / 100);
+        }
+        public int interval(ArmorTier tier) { return seconds(tier) * 20; }
+        public int value(ArmorTier tier) {
+            int raw = base + step * tier.ordinal();
+            return switch (kind()) {
+                case "dash" -> Math.min(99, raw);
+                case "morning_gift" -> Math.min(100, raw);
+                case "mob_effect" -> Math.clamp(raw, 1, 256);
+                case "sniffing" -> Math.max(1, raw);
+                default -> raw;
+            };
+        }
+        public int speedPercent(ArmorTier tier) {
+            return kind().equals("sniffing") ? value(tier) * 100 : 100 + value(tier);
         }
         int count(LivingEntity mob) { return min + mob.getRandom().nextInt(max - min + 1); }
     }
 
     public record Spec(ResourceLocation entity, int energy, int cold, double growth, double breeding,
-                boolean frost, boolean enabled, double armor, int restartTicks, List<Effect> effects) {
+                boolean frost, boolean enabled, int restartTicks, List<Effect> effects) {
         static final Codec<Spec> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.fieldOf("entity").forGetter(Spec::entity),
                 Codec.intRange(1, 48000).optionalFieldOf("energy_cost", 2).forGetter(Spec::energy),
@@ -79,7 +86,6 @@ public final class Profiles extends SimpleJsonResourceReloadListener {
                 Codec.doubleRange(1, 100).optionalFieldOf("breeding_multiplier", 1.25).forGetter(Spec::breeding),
                 Codec.BOOL.optionalFieldOf("temperature_protection", true).forGetter(Spec::frost),
                 Codec.BOOL.optionalFieldOf("enabled", true).forGetter(Spec::enabled),
-                Codec.doubleRange(0, 30).optionalFieldOf("armor_bonus", 2.0).forGetter(Spec::armor),
                 Codec.intRange(1, 12000).optionalFieldOf("restart_ticks", 20).forGetter(Spec::restartTicks),
                 Effect.CODEC.listOf().optionalFieldOf("effects", List.of()).forGetter(Spec::effects)
         ).apply(i, Spec::new));
@@ -90,9 +96,10 @@ public final class Profiles extends SimpleJsonResourceReloadListener {
         final Map<String, Effect> effects = new HashMap<>();
         final List<Effect> modifiers = new ArrayList<>();
         int features;
-        final Effect milk, pork, drop, mushrooms, extraWool, regrow, heal, support;
-        final boolean protect, products;
-        final int timerRate;
+        final Effect milk, pork, drop, extraWool, regrow, support;
+        final boolean protect;
+        final Effect timer;
+        final List<Effect> potions = new ArrayList<>();
         Profile(Spec spec) {
             this.spec = spec;
             for (Effect e : spec.effects) {
@@ -104,48 +111,43 @@ public final class Profiles extends SimpleJsonResourceReloadListener {
                     modifiers.add(e);
                     continue;
                 }
+                if (key.equals("mob_effect")) {
+                    e.potion.orElseThrow();
+                    potions.add(e);
+                    continue;
+                }
                 if (effects.put(key, e) != null) throw new IllegalArgumentException("Duplicate effect " + key);
                 switch (key) {
                     case "interaction_product" -> { e.item.orElseThrow(); e.container.orElseThrow(); }
-                    case "fattening" -> {
-                        e.item.orElseThrow();
-                        if (e.thresholds.isEmpty() || e.thresholds.size() * e.bonus > 64 ||
-                                !e.thresholds.equals(e.thresholds.stream().sorted().distinct().toList()))
-                            throw new IllegalArgumentException("Invalid thresholds");
+                    case "fattening", "extra_drop" -> e.item.orElseThrow();
+                    case "periodic_drop" -> {
+                        if (e.items.isEmpty()) throw new IllegalArgumentException("Missing drops");
                     }
-                    case "periodic_drop", "extra_drop" -> e.item.orElseThrow();
                     case "strider_heat" -> features |= Harness.STRIDER;
                     case "morning_gift" -> features |= Harness.GIFT;
-                    case "dash" -> features |= Harness.DASH | ((int)Math.round(e.tuning.reduction * 100) << 9);
-                    case "extra_wool", "wool_regrowth", "growth_boost", "breeding_boost", "regeneration",
-                         "temperature_protection", "egg_laying", "scute", "pollination", "sniffing",
-                         "life_support", "cooling", "mushrooms" -> {}
+                    case "dash" -> features |= Harness.DASH;
+                    case "extra_wool", "wool_regrowth", "temperature_protection", "egg_laying", "scute",
+                         "pollination", "sniffing", "life_support", "cooling" -> {}
                     default -> throw new IllegalArgumentException("Unknown effect " + key);
                 }
             }
             milk = effect("interaction_product");
             pork = effect("fattening");
             drop = effect("periodic_drop");
-            mushrooms = effect("mushrooms");
             extraWool = effect("extra_wool");
             regrow = effect("wool_regrowth");
-            heal = effect("regeneration");
             support = effect("life_support");
             protect = spec.frost || has("temperature_protection");
-            products = milk != null || pork != null || drop != null || mushrooms != null;
-            String timer = switch (spec.entity.getPath()) {
-                case "chicken" -> "egg_laying";
-                case "armadillo" -> "scute";
-                case "bee" -> "pollination";
-                case "sniffer" -> "sniffing";
-                default -> effects.keySet().stream().filter(Set.of("egg_laying", "scute", "pollination", "sniffing")::contains)
-                        .findFirst().orElse("");
-            };
-            timerRate = has(timer) ? (int)Math.round(effect(timer).tuning.multiplier * 1000) : 0;
+            timer = spec.effects.stream().filter(e -> switch(e.kind()) {
+                case "egg_laying", "scute", "pollination", "sniffing" -> true;
+                default -> false;
+            }).findFirst().orElse(null);
+        }
+        int flags(ArmorTier tier) {
+            return has("dash") ? features | (effect("dash").value(tier) << 9) : features;
         }
         Effect effect(String key) { return effects.get(key); }
         boolean has(String key) { return effects.containsKey(key); }
-        double rate(String key, double fallback) { return has(key) ? effect(key).amount : fallback; }
     }
 
     @Override protected void apply(Map<ResourceLocation, JsonElement> files, ResourceManager resources, ProfilerFiller profiler) {

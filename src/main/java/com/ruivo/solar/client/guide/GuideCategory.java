@@ -55,16 +55,15 @@ final class GuideCategory implements IRecipeCategory<Page> {
         for (var effect : page.spec().effects()) {
             effect.container().ifPresent(inputs::add);
             effect.item().ifPresent(outputs::add);
+            outputs.addAll(effect.items());
             effect.cooked().ifPresent(outputs::add);
             switch (effect.type().getPath()) {
                 case "extra_wool" -> { inputs.add(Items.SHEARS); wool = true; }
                 case "egg_laying" -> outputs.add(Items.EGG);
                 case "scute" -> outputs.add(Items.ARMADILLO_SCUTE);
-                case "mushrooms" -> { outputs.add(Items.RED_MUSHROOM); outputs.add(Items.BROWN_MUSHROOM); }
             }
         }
         switch (page.spec().entity().getPath()) {
-            case "turtle" -> outputs.add(Items.TURTLE_EGG);
             case "bee" -> { outputs.add(Items.HONEYCOMB); outputs.add(Items.HONEY_BOTTLE); }
             case "sniffer" -> { outputs.add(Items.TORCHFLOWER_SEEDS); outputs.add(Items.PITCHER_POD); }
             case "snow_golem" -> outputs.add(Items.SNOWBALL);

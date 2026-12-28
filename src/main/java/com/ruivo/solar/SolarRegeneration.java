@@ -1,6 +1,8 @@
 package com.ruivo.solar;
 
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.common.EffectCure;
 
@@ -13,7 +15,7 @@ public final class SolarRegeneration {
     private SolarRegeneration() {}
 
     public static boolean owned(MobEffectInstance effect) {
-        return effect != null && effect.getEffect().equals(REGENERATION) && effect.getCures().contains(POWER_LOSS);
+        return effect != null && effect.getCures().contains(POWER_LOSS);
     }
 
     // Vanilla keeps ticking hidden effects. A shorter-lived layer may already be spent.
@@ -23,9 +25,13 @@ public final class SolarRegeneration {
     }
 
     static void ensure(LivingEntity mob, int amplifier) {
-        var active = mob.getEffect(REGENERATION);
+        ensure(mob, REGENERATION, amplifier);
+    }
+
+    static void ensure(LivingEntity mob, Holder<MobEffect> type, int amplifier) {
+        var active = mob.getEffect(type);
         if (active != null && active.getAmplifier() >= amplifier) return;
-        var solar = new MobEffectInstance(REGENERATION, MobEffectInstance.INFINITE_DURATION,
+        var solar = new MobEffectInstance(type, MobEffectInstance.INFINITE_DURATION,
                 amplifier, false, false, false, active);
         solar.getCures().add(POWER_LOSS);
         if (active == null) mob.addEffect(solar);
@@ -33,25 +39,16 @@ public final class SolarRegeneration {
     }
 
     static void stop(LivingEntity mob) {
-        var active = mob.getEffect(REGENERATION);
-        if (!owned(active)) return;
-        var previous = remaining(active.hiddenEffect);
-        if (previous == null) mob.removeEffect(REGENERATION);
-        else mob.forceAddEffect(previous, null);
+        stop(mob, REGENERATION);
+        stop(mob, net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE);
+        stop(mob, net.minecraft.world.effect.MobEffects.DAMAGE_BOOST);
     }
 
-    // Older armored saves have no cure marker. Only recognize the exact old invisible
-    // effect, including the copy vanilla hid under a temporary stronger potion.
-    static void migrate(LivingEntity mob, int amplifier) {
-        MobEffectInstance parent = null;
-        for (var e = mob.getEffect(REGENERATION); e != null; e = e.hiddenEffect) {
-            if (e.isInfiniteDuration() && e.getAmplifier() == amplifier
-                    && !e.isAmbient() && !e.isVisible() && !e.showIcon()) {
-                if (parent == null) e.getCures().add(POWER_LOSS);
-                else parent.hiddenEffect = e.hiddenEffect;
-                return;
-            }
-            parent = e;
-        }
+    static void stop(LivingEntity mob, Holder<MobEffect> type) {
+        var active = mob.getEffect(type);
+        if (!owned(active)) return;
+        var previous = remaining(active.hiddenEffect);
+        if (previous == null) mob.removeEffect(type);
+        else mob.forceAddEffect(previous, null);
     }
 }
