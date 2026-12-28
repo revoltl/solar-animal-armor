@@ -6,5 +6,15 @@ run/
 logs/
 bin/
 .idea/
+.vscode/
+.screenshots/
 *.iml
 __pycache__/
+
+# Local and non-source content
+/art/
+/tools/
+/docs/
+/src/gametest/
+/build.bat
+/modpacks.txt
